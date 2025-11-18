@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drill Down - Departamentos Críticos - UNIC</title>
+    <script src="https://cdn.plot.ly/plotly-2.26.0.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #ececec; padding: 20px; color: #034d6f; }
+        .container { max-width: 1600px; margin: 0 auto; background: white; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); overflow: hidden; }
+        .header { background: linear-gradient(135deg, #005882 0%, #034d6f 100%); color: white; padding: 40px; text-align: center; }
+        .header h1 { font-size: 2.5em; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.2); }
+        .header p { font-size: 1.2em; opacity: 0.9; }
+
+        .nav-buttons { display: flex; justify-content: center; gap: 20px; padding: 20px; background: #ececec; flex-wrap: wrap; }
+        .nav-btn { padding: 15px 30px; background: #005882; color: white; text-decoration: none; border-radius: 10px; font-weight: bold; transition: all 0.3s ease; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .nav-btn:hover { background: #034d6f; transform: translateY(-2px); box-shadow: 0 6px 12px rgba(0,0,0,0.15); }
+
+        .section { padding: 40px; }
+        .section-title { font-size: 2em; color: #034d6f; margin-bottom: 30px; padding-bottom: 15px; border-bottom: 3px solid #80ba5c; }
+
+        .dept-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(700px, 1fr)); gap: 30px; margin-bottom: 40px; }
+        .dept-card { background: white; border-radius: 15px; padding: 30px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border-left: 8px solid #77479f; }
+        .dept-card.warning { border-left-color: #80ba5c; }
+        .dept-card h3 { color: #034d6f; font-size: 1.8em; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #80ba5c; }
+
+        .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 25px; }
+        .stat-box { background: #ececec; padding: 15px; border-radius: 10px; text-align: center; border-left: 4px solid #005882; }
+        .stat-box.critical { border-left-color: #77479f; }
+        .stat-box .label { font-size: 0.9em; color: #034d6f; margin-bottom: 5px; }
+        .stat-box .value { font-size: 1.8em; font-weight: bold; color: #005882; }
+        .stat-box.critical .value { color: #77479f; }
+
+        .dimension-list { margin: 20px 0; }
+        .dimension-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; margin-bottom: 8px; background: #ececec; border-radius: 8px; border-left: 4px solid #80ba5c; }
+        .dimension-item.critical { border-left-color: #77479f; background: #f8f4fb; }
+        .dimension-name { font-weight: 500; color: #034d6f; }
+        .dimension-value { font-weight: bold; padding: 5px 15px; border-radius: 5px; background: #005882; color: white; }
+        .dimension-value.critical { background: #77479f; }
+
+        .insights-box { background: #ececec; padding: 20px; border-radius: 10px; margin: 20px 0; border-left: 5px solid #005882; }
+        .insights-box.critical { border-left-color: #77479f; }
+        .insights-box h4 { color: #034d6f; margin-bottom: 15px; font-size: 1.2em; }
+        .insights-box ul { margin-left: 20px; line-height: 1.8; }
+        .insights-box ul li { margin-bottom: 8px; color: #034d6f; }
+
+        .action-plan { background: white; border-radius: 15px; padding: 30px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-top: 40px; border-top: 5px solid #80ba5c; }
+        .action-plan h3 { color: #034d6f; font-size: 1.8em; margin-bottom: 25px; }
+
+        .timeline { position: relative; padding-left: 40px; }
+        .timeline-item { position: relative; padding-bottom: 30px; border-left: 3px solid #80ba5c; padding-left: 30px; margin-bottom: 20px; }
+        .timeline-item:last-child { border-left: none; }
+        .timeline-dot { position: absolute; left: -9px; top: 0; width: 18px; height: 18px; border-radius: 50%; background: #005882; border: 3px solid white; box-shadow: 0 0 0 3px #80ba5c; }
+        .timeline-month { font-weight: bold; color: #005882; font-size: 1.1em; margin-bottom: 10px; }
+        .timeline-content { background: #ececec; padding: 15px; border-radius: 8px; }
+        .timeline-content h4 { color: #034d6f; margin-bottom: 10px; }
+        .timeline-content p { line-height: 1.6; color: #034d6f; margin-bottom: 8px; }
+        .timeline-content .responsible { font-weight: bold; color: #005882; }
+
+        .footer { background: #034d6f; color: white; padding: 30px; text-align: center; }
+
+        .chart-container { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 Drill Down - Análise Detalhada dos Departamentos Críticos</h1>
+            <p>Controladoria | Crédito e Cadastro | Operações | T.I</p>
+        </div>
+
+        <div class="nav-buttons">
+            <a href="index.html" class="nav-btn">← Voltar ao Dashboard Principal</a>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">Análise Detalhada por Departamento</h2>
+
+            <div class="dept-grid">
+                <!-- CONTROLADORIA -->
+                <div class="dept-card">
+                    <h3>🔴 Controladoria</h3>
+
+                    <div class="stat-row">
+                        <div class="stat-box critical">
+                            <div class="label">Média Geral</div>
+                            <div class="value">3.88</div>
+                        </div>
+                        <div class="stat-box critical">
+                            <div class="label">Gap vs Empresa</div>
+                            <div class="value">-0.64</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="label">Respostas</div>
+                            <div class="value">78</div>
+                        </div>
+                    </div>
+
+                    <h4 style="color: #034d6f; margin: 20px 0 10px 0;">Dimensões Críticas:</h4>
+                    <div class="dimension-list">
+                        <div class="dimension-item critical">
+                            <span class="dimension-name">Reconhecimento & Feedback</span>
+                            <span class="dimension-value critical">2.88</span>
+                        </div>
+                        <div class="dimension-item critical">
+                            <span class="dimension-name">Conexão com líder</span>
+                            <span class="dimension-value critical">3.80</span>
+                        </div>
+                        <div class="dimension-item critical">
+                            <span class="dimension-name">Bem-estar</span>
+                            <span class="dimension-value critical">3.80</span>
+                        </div>
+                        <div class="dimension-item critical">
+                            <span class="dimension-name">Embaixador</span>
+                            <span class="dimension-value critical">3.86</span>
+                        </div>
+                        <div class="dimension-item critical">
+                            <span class="dimension-name">Empoderamento</span>
+                            <span class="dimension-value critical">3.93</span>
+                        </div>
+                    </div>
+
+                    <div class="insights-box critical">
+                        <h4>📊 Leitura Estatística</h4>
+                        <ul>
+                            <li><strong>Pior departamento</strong> em termos absolutos (3.88)</li>
+                            <li><strong>Gap mais severo:</strong> Reconhecimento & Feedback (-1.34)</li>
+                            <li><strong>Variabilidade:</strong> CV de 19.85% indica consistência nas percepções negativas</li>
+                            <li><strong>5 de 9 dimensões</strong> abaixo da média da empresa</li>
+                        </ul>
+                    </div>
+
+                    <div class="insights-box">
+                        <h4>👥 People Analytics</h4>
+                        <ul>
+                            <li><strong>Crise de reconhecimento:</strong> Ausência de sistema estruturado de feedback e reconhecimento</li>
+                            <li><strong>Distanciamento da liderança:</strong> Gap de -0.92 em Conexão com líder sugere falta de proximidade</li>
+                            <li><strong>Baixo engajamento:</strong> Score de Embaixador (3.86) indica pouco orgulho organizacional</li>
+                            <li><strong>Inconsistência de confiança:</strong> Confiam nos colegas (5.00), mas percebem menos confiança de volta (4.00)</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- CRÉDITO E CADASTRO -->
+                <div class="dept-card">
+                    <h3>🔴 Crédito e Cadastro</h3>
+
+                    <div class="stat-row">
+                        <div class="stat-box critical">
+                            <div class="label">Média Geral</div>
+                            <div class="value">4.10</div>
+                        </div>
+                        <div class="stat-box critical">
+                            <div class="label">Gap vs Empresa</div>
+                            <div class="value">-0.42</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="label">Respostas</div>
+                            <div class="value">312</div>
+                        </div>
+                    </div>
+
+                    <h4 style="color: #034d6f; margin: 20px 0 10px 0;">Dimensões Críticas:</h4>
+                    <div class="dimension-list">
+                        <div class="dimension-item critical">
+                            <span class="dimension-name">Conexão com colegas</span>
+                            <span class="dimension-value critical">3.72</span>
+                        </div>
+                        <div class="dimension-item">
+                            <span class="dimension-name">Satisfação</span>
+                            <span class="dimension-value">4.00</span>
+                        </div>
+                        <div class="dimension-item">
+                            <span class="dimension-name">Reconhecimento & Feedback</span>
+                            <span class="dimension-value">4.00</span>
+                        </div>
+                        <div class="dimension-item">
+                            <span class="dimension-name">Embaixador</span>
+                            <span class="dimension-value">4.04</span>
+                        </div>
+                        <div class="dimension-item">
+                            <span class="dimension-name">Empoderamento</span>
+                            <span class="dimension-value">4.07</span>
+                        </div>
+                    </div>
+
+                    <div class="insights-box critical">
+                        <h4>📊 Leitura Estatística</h4>
+                        <ul>
+                            <li><strong>Maior departamento:</strong> 312 respostas (25% do total)</li>
+                            <li><strong>Maior variabilidade:</strong> CV de 26.59% - maior da organização</li>
+                            <li><strong>Falta de consenso:</strong> Alta dispersão indica experiências muito heterogêneas</li>
+                            <li><strong>Prioridade máxima:</strong> Score 132.50 (impacto x volume)</li>
+                        </ul>
+                    </div>
+
+                    <div class="insights-box">
+                        <h4>👥 People Analytics</h4>
+                        <ul>
+                            <li><strong>Crise de coesão:</strong> Conexão com colegas (3.72) - pior gap do departamento (-0.78)</li>
+                            <li><strong>Fragmentação interna:</strong> Alta variabilidade sugere subgrupos com experiências distintas</li>
+                            <li><strong>Baixo pertencimento:</strong> Embaixador (4.04) indica pouco orgulho organizacional</li>
+                            <li><strong>Inconsistência de confiança:</strong> Gap de 0.75 entre confiar (3.00) e ser confiado (3.75)</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- OPERAÇÕES -->
+                <div class="dept-card warning">
+                    <h3>🟠 Operações</h3>
+
+                    <div class="stat-row">
+                        <div class="stat-box">
+                            <div class="label">Média Geral</div>
+                            <div class="value">4.40</div>
+                        </div>
+                        <div class="stat-box critical">
+                            <div class="label">Gap vs Empresa</div>
+                            <div class="value">-0.12</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="label">Respostas</div>
+                            <div class="value">156</div>
+                        </div>
+                    </div>
+
+                    <h4 style="color: #034d6f; margin: 20px 0 10px 0;">Dimensões de Atenção:</h4>
+                    <div class="dimension-list">
+                        <div class="dimension-item critical">
+                            <span class="dimension-name">Reconhecimento & Feedback</span>
+                            <span class="dimension-value critical">3.38</span>
+                        </div>
+                        <div class="dimension-item">
+                            <span class="dimension-name">Crescimento pessoal</span>
+                            <span class="dimension-value">4.33</span>
+                        </div>
+                        <div class="dimension-item">
+                            <span class="dimension-name">Satisfação</span>
+                            <span class="dimension-value">4.38</span>
+                        </div>
+                        <div class="dimension-item">
+                            <span class="dimension-name">Cultura</span>
+                            <span class="dimension-value">4.42</span>
+                        </div>
+                        <div class="dimension-item">
+                            <span class="dimension-name">Conexão com colegas</span>
+                            <span class="dimension-value">4.44</span>
+                        </div>
+                    </div>
+
+                    <div class="insights-box critical">
+                        <h4>📊 Leitura Estatística</h4>
+                        <ul>
+                            <li><strong>Desempenho limítrofe:</strong> Média 4.40 (próximo ao aceitável)</li>
+                            <li><strong>Gap crítico isolado:</strong> Reconhecimento & Feedback (3.38, gap -0.84)</li>
+                            <li><strong>Variabilidade alta:</strong> CV de 22.95% indica experiências diversas</li>
+                            <li><strong>Mesmo líder que Controladoria:</strong> Padrão similar em Reconhecimento</li>
+                        </ul>
+                    </div>
+
+                    <div class="insights-box">
+                        <h4>👥 People Analytics</h4>
+                        <ul>
+                            <li><strong>Crise de reconhecimento:</strong> Segundo pior score em Reconhecimento & Feedback (3.38)</li>
+                            <li><strong>Inconsistência extrema:</strong> Comunicação não é direta (3.00), mas conversam em conflitos (5.00) - gap de 2.0</li>
+                            <li><strong>Assimetria de confiança:</strong> Confiam menos nos colegas (3.50) vs percebem confiança (5.00) - gap de 1.5</li>
+                            <li><strong>Cultura de evitação:</strong> Comunicação só ocorre quando conflito já está explícito</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- T.I -->
+                <div class="dept-card warning">
+                    <h3>🟠 T.I</h3>
+
+                    <div class="stat-row">
+                        <div class="stat-box">
+                            <div class="label">Média Geral</div>
+                            <div class="value">4.37</div>
+                        </div>
+                        <div class="stat-box critical">
+                            <div class="label">Gap vs Empresa</div>
+                            <div class="value">-0.15</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="label">Respostas</div>
+                            <div class="value">78</div>
+                        </div>
+                    </div>
+
+                    <h4 style="color: #034d6f; margin: 20px 0 10px 0;">Dimensões de Atenção:</h4>
+                    <div class="dimension-list">
+                        <div class="dimension-item critical">
+                            <span class="dimension-name">Empoderamento</span>
+                            <span class="dimension-value critical">3.86</span>
+                        </div>
+                        <div class="dimension-item">
+                            <span class="dimension-name">Bem-estar</span>
+                            <span class="dimension-value">4.00</span>
+                        </div>
+                        <div class="dimension-item">
+                            <span class="dimension-name">Reconhecimento & Feedback</span>
+                            <span class="dimension-value">4.25</span>
+                        </div>
+                        <div class="dimension-item">
+                            <span class="dimension-name">Conexão com colegas</span>
+                            <span class="dimension-value">4.33</span>
+                        </div>
+                        <div class="dimension-item">
+                            <span class="dimension-name">Cultura</span>
+                            <span class="dimension-value">4.33</span>
+                        </div>
+                    </div>
+
+                    <div class="insights-box critical">
+                        <h4>📊 Leitura Estatística</h4>
+                        <ul>
+                            <li><strong>Desempenho limítrofe:</strong> Média 4.37 (ligeiramente abaixo do aceitável)</li>
+                            <li><strong>Gap crítico:</strong> Empoderamento (3.86, gap -0.58)</li>
+                            <li><strong>Variabilidade moderada:</strong> CV de 20.82%</li>
+                            <li><strong>Ponto positivo:</strong> Embaixador (5.00) - alto engajamento</li>
+                        </ul>
+                    </div>
+
+                    <div class="insights-box">
+                        <h4>👥 People Analytics</h4>
+                        <ul>
+                            <li><strong>Crise de autonomia:</strong> Empoderamento (3.86) - falta de autonomia e recursos</li>
+                            <li><strong>Bem-estar comprometido:</strong> Score 4.00 sugere estresse ou sobrecarga</li>
+                            <li><strong>Inconsistência extrema:</strong> Comunicação não é direta (2.00), mas conversam em conflitos (5.00) - gap de 3.0 (maior da organização)</li>
+                            <li><strong>Paradoxo:</strong> Alto engajamento (Embaixador 5.00) apesar dos problemas operacionais</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PLANO DE AÇÃO -->
+        <div class="section">
+            <div class="action-plan">
+                <h3>📋 Plano de Ação de 6 Meses</h3>
+                <p style="margin-bottom: 30px; line-height: 1.6; color: #034d6f;">
+                    Plano estruturado focado em <strong>confiança e comunicação</strong>, com ações específicas, 
+                    prazos e responsáveis para os 4 departamentos críticos.
+                </p>
+
+                <div class="timeline">
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-month">Mês 1: Diagnóstico e Alinhamento</div>
+                        <div class="timeline-content">
+                            <h4>🎯 Ação: Reuniões de Escuta Ativa</h4>
+                            <p><strong>O quê:</strong> Realizar reuniões individuais e em grupo com colaboradores dos 4 departamentos para aprofundar entendimento das causas raiz.</p>
+                            <p><strong>Como:</strong> Focus groups facilitados por Gente e Cultura + entrevistas 1:1 com amostra representativa.</p>
+                            <p><strong>Responsável:</strong> <span class="responsible">Gente e Cultura + Líderes dos departamentos</span></p>
+                            <p><strong>Entregável:</strong> Relatório qualitativo com causas raiz identificadas.</p>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-month">Mês 2: Capacitação de Liderança</div>
+                        <div class="timeline-content">
+                            <h4>🎯 Ação: Treinamento de Líderes em Feedback e Reconhecimento</h4>
+                            <p><strong>O quê:</strong> Workshop intensivo de 2 dias sobre técnicas de feedback eficaz, reconhecimento e comunicação não-violenta.</p>
+                            <p><strong>Como:</strong> Treinamento presencial com role-playing e casos práticos. Foco especial nos líderes de Controladoria e Operações.</p>
+                            <p><strong>Responsável:</strong> <span class="responsible">Gente e Cultura (facilitação externa recomendada)</span></p>
+                            <p><strong>Entregável:</strong> 100% dos líderes dos 4 departamentos treinados + toolkit de feedback.</p>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-month">Mês 2-3: Implementação de Rituais</div>
+                        <div class="timeline-content">
+                            <h4>🎯 Ação: Estabelecer Rituais de Comunicação e Reconhecimento</h4>
+                            <p><strong>O quê:</strong> Implementar 3 rituais obrigatórios:</p>
+                            <ul style="margin-left: 20px; margin-top: 10px;">
+                                <li><strong>1:1 Quinzenal:</strong> Reunião individual líder-liderado com pauta estruturada</li>
+                                <li><strong>Reconhecimento Semanal:</strong> 5 minutos em reunião de equipe para reconhecimentos peer-to-peer</li>
+                                <li><strong>Retrospectiva Mensal:</strong> Reunião de equipe para celebrar conquistas e discutir melhorias</li>
+                            </ul>
+                            <p><strong>Responsável:</strong> <span class="responsible">Líderes dos 4 departamentos (monitoramento por Gente e Cultura)</span></p>
+                            <p><strong>Entregável:</strong> Calendário de rituais implementado + template de pauta.</p>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-month">Mês 3: Team Building Focado</div>
+                        <div class="timeline-content">
+                            <h4>🎯 Ação: Atividades de Coesão para Crédito e Cadastro</h4>
+                            <p><strong>O quê:</strong> Programa de team building focado em construção de confiança e conexão entre colegas.</p>
+                            <p><strong>Como:</strong> 3 sessões de 4h com dinâmicas de confiança, comunicação e colaboração. Foco em quebrar silos internos.</p>
+                            <p><strong>Responsável:</strong> <span class="responsible">Líder de Crédito e Cadastro + Gente e Cultura</span></p>
+                            <p><strong>Entregável:</strong> 80% de participação + pesquisa de satisfação pós-atividade.</p>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-month">Mês 4: Plataforma de Reconhecimento</div>
+                        <div class="timeline-content">
+                            <h4>🎯 Ação: Implementar Sistema Digital de Reconhecimento</h4>
+                            <p><strong>O quê:</strong> Plataforma digital para reconhecimento peer-to-peer e top-down (ex: Feedz, Qulture.Rocks, ou similar).</p>
+                            <p><strong>Como:</strong> Seleção de ferramenta + onboarding + gamificação com pontos e recompensas simbólicas.</p>
+                            <p><strong>Responsável:</strong> <span class="responsible">Gente e Cultura + T.I (suporte técnico)</span></p>
+                            <p><strong>Entregável:</strong> Plataforma implementada + 70% de adoção no primeiro mês.</p>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-month">Mês 5: Revisão de Processos (T.I e Controladoria)</div>
+                        <div class="timeline-content">
+                            <h4>🎯 Ação: Simplificação de Processos e Aumento de Autonomia</h4>
+                            <p><strong>O quê:</strong> Mapeamento e simplificação de processos burocráticos que limitam empoderamento em T.I. Revisão de carga de trabalho em Controladoria.</p>
+                            <p><strong>Como:</strong> Workshop de mapeamento de processos + identificação de gargalos + redesenho colaborativo.</p>
+                            <p><strong>Responsável:</strong> <span class="responsible">Líderes de T.I e Controladoria + Operações (suporte metodológico)</span></p>
+                            <p><strong>Entregável:</strong> 3 processos simplificados por departamento + aumento de alçadas de decisão.</p>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-month">Mês 6: Avaliação e Ajustes</div>
+                        <div class="timeline-content">
+                            <h4>🎯 Ação: Pesquisa de Pulso e Ajustes no Plano</h4>
+                            <p><strong>O quê:</strong> Pesquisa de pulso focada nas dimensões críticas para avaliar evolução.</p>
+                            <p><strong>Como:</strong> Questionário curto (10-15 perguntas) focado em Reconhecimento, Conexão com líder, Conexão com colegas e Empoderamento.</p>
+                            <p><strong>Responsável:</strong> <span class="responsible">Gente e Cultura</span></p>
+                            <p><strong>Entregável:</strong> Relatório de evolução + plano de ação ajustado para próximos 6 meses.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 40px; padding: 25px; background: #ececec; border-radius: 10px; border-left: 5px solid #005882;">
+                    <h4 style="color: #034d6f; margin-bottom: 15px;">📊 KPIs de Acompanhamento</h4>
+                    <ul style="margin-left: 20px; line-height: 1.8; color: #034d6f;">
+                        <li><strong>Mês 3:</strong> 100% dos líderes treinados | 90% de adesão aos rituais de 1:1</li>
+                        <li><strong>Mês 4:</strong> 70% de adoção da plataforma de reconhecimento | Média de 3 reconhecimentos/pessoa/mês</li>
+                        <li><strong>Mês 6:</strong> Aumento de 0.5 pontos nas dimensões críticas (Reconhecimento, Conexão com líder)</li>
+                        <li><strong>Mês 6:</strong> Redução de 30% na variabilidade (CV) de Crédito e Cadastro</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p><strong>Pesquisa de Clima UNIC 2024</strong> | Drill Down Detalhado</p>
+            <p>Análise Quantitativa + Plano de Ação | Relatório Confidencial</p>
+        </div>
+    </div>
+
+    <script>
+        console.log('Drill Down carregado com sucesso!');
+    </script>
+</body>
+</html>
